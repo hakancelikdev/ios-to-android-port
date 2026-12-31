@@ -12,6 +12,7 @@ Usage: python3 tools/port/ios_strings_import.py [--allow-missing]
                    instead of failing the import.
 """
 import argparse
+import codecs
 import os
 import plistlib
 import re
@@ -72,7 +73,11 @@ def android_key(key):
 def parse(path):
     if not os.path.exists(path):
         return None
-    text = open(path, encoding="utf-8").read()
+    # Xcode exports may be UTF-16. A UTF-8 BOM also hides the first key from PAIR.
+    with open(path, "rb") as src:
+        raw = src.read()
+    encoding = "utf-16" if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) else "utf-8-sig"
+    text = raw.decode(encoding)
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
     return {m.group(1): unescape(m.group(2)) for m in PAIR.finditer(text)}
 
